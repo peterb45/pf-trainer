@@ -1466,7 +1466,7 @@
   <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h2 class="modal-title" id="settingsModalTitle">Phase, Audio &amp; Backup</h2>
+        <h2 class="modal-title" id="settingsModalTitle">Phase &amp; Backup</h2>
         <button class="close-btn" data-close="settingsModal" type="button" aria-label="Close">×</button>
       </div>
       <div class="modal-body" id="settingsModalContent"></div>
@@ -2762,7 +2762,6 @@
           phase: 'P2',
           selectedDay: 1,
           upNextDay: 1,
-          soundEnabled: true,
           autoTargets: {},   // { [exId]: { weight: number, note: string, updatedAt: string } }
           lastSession: {},   // { [exId]: { text: string, weight: number, reps: number, date: string } }
           prs: {},           // { [exId]: { weight: number, reps: number, volume: number, title: string, date: string } }
@@ -2987,85 +2986,6 @@
       }
 
       /* =========================================================
-         4. WEB AUDIO CHIMES (MIX WITH MUSIC)
-         ========================================================= */
-      let audioCtx = null;
-      let audioUnlocked = false;
-
-      function unlockAudio() {
-        if (!state.soundEnabled) return;
-        try {
-          // These short cues should mix with Apple Music, not take over playback.
-          const session = navigator.audioSession;
-          if (session && session.type !== 'ambient') session.type = 'ambient';
-        } catch (e) {}
-
-        try {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) return;
-          if (!audioCtx) audioCtx = new Ctx();
-          if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
-            audioCtx.resume().catch(() => {});
-          }
-          if (!audioUnlocked) {
-            const buf = audioCtx.createBuffer(1, 1, 22050);
-            const src = audioCtx.createBufferSource();
-            src.buffer = buf;
-            src.connect(audioCtx.destination);
-            src.start(0);
-            audioUnlocked = true;
-          }
-        } catch (e) {}
-      }
-
-      function playTone(freq, startOffset, duration, type, gainPeak) {
-        if (!state.soundEnabled) return;
-        unlockAudio();
-        if (!audioCtx) return;
-        try {
-          const now = audioCtx.currentTime + startOffset;
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = type || 'sine';
-          osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(0.0001, now);
-          gain.gain.exponentialRampToValueAtTime(gainPeak || 0.22, now + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now);
-          osc.stop(now + duration + 0.02);
-        } catch (e) {}
-      }
-
-      function chimeRestDone() {
-        playTone(880, 0, 0.22, 'triangle', 0.24);
-        playTone(1318.5, 0.20, 0.38, 'triangle', 0.26);
-      }
-
-      function chimeWorkStart() {
-        playTone(523.25, 0, 0.12, 'triangle', 0.22);
-        playTone(659.25, 0.12, 0.12, 'triangle', 0.22);
-        playTone(783.99, 0.24, 0.28, 'triangle', 0.28);
-      }
-
-      function chimeRestStart() {
-        playTone(783.99, 0, 0.16, 'sine', 0.20);
-        playTone(587.33, 0.17, 0.26, 'sine', 0.20);
-      }
-
-      function chimeFinish() {
-        playTone(523.25, 0, 0.15, 'triangle', 0.22);
-        playTone(659.25, 0.14, 0.15, 'triangle', 0.22);
-        playTone(783.99, 0.28, 0.15, 'triangle', 0.24);
-        playTone(1046.5, 0.42, 0.45, 'triangle', 0.28);
-      }
-
-      function chimeLogTick() {
-        playTone(660, 0, 0.07, 'sine', 0.09);
-      }
-
-      /* =========================================================
          5. CENTRALIZED WALL-CLOCK TIMER ENGINE (NO DRIFT ON IOS)
          ========================================================= */
       const timers = {}; // key -> { mode:'countdown'|'interval', totalSec, remainingSec, running, endTs, done, round, maxRounds, phase:'work'|'rest', workSec, restSec, onComplete }
@@ -3103,7 +3023,7 @@
       }
 
       function startCountdown(key, defaultSec, resetFirst) {
-        unlockAudio();
+
         const t = ensureCountdownTimer(key, defaultSec);
         if (resetFirst || t.remainingSec <= 0 || t.done) {
           t.remainingSec = defaultSec;
@@ -3116,7 +3036,7 @@
       }
 
       function toggleCountdown(key, defaultSec) {
-        unlockAudio();
+
         const t = ensureCountdownTimer(key, defaultSec);
         if (t.running) {
           t.remainingSec = Math.max(0, (t.endTs - Date.now()) / 1000);
@@ -3144,7 +3064,7 @@
       }
 
       function toggleInterval(key, rounds, workSec, restSec) {
-        unlockAudio();
+
         const t = ensureIntervalTimer(key, rounds, workSec, restSec);
         if (t.running) {
           t.remainingSec = Math.max(0, (t.endTs - Date.now()) / 1000);
@@ -3156,7 +3076,7 @@
             t.phase = 'work';
             t.remainingSec = workSec;
             t.done = false;
-            chimeWorkStart();
+
           }
           t.running = true;
           t.endTs = Date.now() + t.remainingSec * 1000;
@@ -3188,7 +3108,7 @@
               t.running = false;
               t.endTs = null;
               t.done = true;
-              chimeRestDone();
+
               if (key.startsWith('timed_')) {
                 const exId = key.replace('timed_', '');
                 markTimedAutoComplete(exId);
@@ -3206,21 +3126,21 @@
                   t.running = false;
                   t.endTs = null;
                   t.done = true;
-                  chimeFinish();
+
                   const exId = key.replace('interval_', '');
                   markTimedAutoComplete(exId);
                 } else {
                   t.phase = 'rest';
                   t.remainingSec = t.restSec;
                   t.endTs = Date.now() + t.restSec * 1000;
-                  chimeRestStart();
+
                 }
               } else if (t.phase === 'rest') {
                 t.round += 1;
                 t.phase = 'work';
                 t.remainingSec = t.workSec;
                 t.endTs = Date.now() + t.workSec * 1000;
-                chimeWorkStart();
+
               }
             } else {
               t.remainingSec = rem;
@@ -4243,7 +4163,7 @@
         // 2. Log set buttons
         document.querySelectorAll('[data-log-set]').forEach(btn => {
           btn.addEventListener('click', () => {
-            unlockAudio();
+
             const exId = btn.dataset.logSet;
             const setIdx = Number(btn.dataset.setIdx);
             const ex = activeExMap[exId];
@@ -4258,7 +4178,7 @@
             btn.textContent = setObj.logged ? '✓ Logged' : 'Log set';
 
             if (setObj.logged) {
-              chimeLogTick();
+
               startCountdown('rest_' + exId, ex.restSec, true);
             }
 
@@ -4339,7 +4259,7 @@
         // 6. Mark Complete (Timed & Interval)
         document.querySelectorAll('[data-complete-ex]').forEach(btn => {
           btn.addEventListener('click', () => {
-            unlockAudio();
+
             const exId = btn.dataset.completeEx;
             const ex = activeExMap[exId];
             if (!ex) return;
@@ -4349,7 +4269,7 @@
             btn.textContent = draft.completed ? '✓ Completed' : '✓ Mark Complete';
             const card = document.querySelector(`[data-card-ex="${exId}"]`);
             if (card) card.classList.toggle('completed-card', draft.completed);
-            if (draft.completed) chimeLogTick();
+
             saveState();
             updateHeaderProgress();
           });
@@ -4358,7 +4278,7 @@
         // 7. Mobility Circuit Round buttons
         document.querySelectorAll('[data-circuit-ex]').forEach(btn => {
           btn.addEventListener('click', () => {
-            unlockAudio();
+
             const exId = btn.dataset.circuitEx;
             const idx = Number(btn.dataset.roundIdx);
             const restSec = Number(btn.dataset.restSec) || 45;
@@ -4369,7 +4289,7 @@
             btn.classList.toggle('logged', draft.roundsLogged[idx]);
             btn.textContent = draft.roundsLogged[idx] ? `✓ Round ${idx + 1}` : `Log Round ${idx + 1}`;
             if (draft.roundsLogged[idx]) {
-              chimeLogTick();
+
               startCountdown('rest_' + exId, restSec, true);
             }
             const card = document.querySelector(`[data-card-ex="${exId}"]`);
@@ -4463,7 +4383,7 @@
           state.biometrics.unshift(entry);
           state.upNextDay = 1;
           saveState();
-          chimeFinish();
+
           renderAll();
 
           const lines = [
@@ -4613,7 +4533,7 @@
         });
 
         saveState();
-        chimeFinish();
+
         renderAll();
 
         // Build clean Gemini / iMessage export summary
@@ -4794,14 +4714,8 @@
           <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">Training Phase (Base Loads)</div>
           ${phaseCards}
 
-          <div class="section-divider">Audio Chimes</div>
-          <p style="font-size:12px;color:var(--text-muted);">Chimes can play alongside music. On iPhone, turn off Silent Mode to hear them.</p>
-          <div class="btn-row">
-            <button type="button" class="btn-outline" id="btnToggleSound">
-              ${state.soundEnabled ? '🔊 Sound: ON' : '🔇 Sound: OFF'}
-            </button>
-            <button type="button" class="btn-outline" id="btnTestChime">🔔 Test Chime</button>
-          </div>
+          <div class="section-divider">Timer Alerts</div>
+          <p style="font-size:12px;color:var(--text-muted);">Timers use on-screen alerts only, so they won't interrupt your music.</p>
 
           <div class="section-divider">Offline JSON Backup &amp; Restore</div>
           <div class="btn-row" style="margin-bottom:8px;">
@@ -4852,21 +4766,6 @@
             renderSettingsModal();
             showToast('Switched to ' + PHASES[nextPhase].name);
           });
-        });
-
-        document.getElementById('btnToggleSound').addEventListener('click', () => {
-          state.soundEnabled = !state.soundEnabled;
-          saveState();
-          renderSettingsModal();
-          if (state.soundEnabled) chimeLogTick();
-        });
-
-        document.getElementById('btnTestChime').addEventListener('click', () => {
-          const prev = state.soundEnabled;
-          state.soundEnabled = true;
-          chimeRestDone();
-          state.soundEnabled = prev;
-          showToast('Chime played');
         });
 
         document.getElementById('btnDownloadBackup').addEventListener('click', () => {
